@@ -1,0 +1,16 @@
+# 构建产物与本地工具链
+/build/
+/.toolchain/
+/node_modules/
+npm-debug.log*
+
+# 签名密钥（保留在本地，不要提交到公开仓库）
+/signing/*.keystore
+/signing/*.jks
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 安装包不随源码提交，另放 GitHub Releases
+/dist/

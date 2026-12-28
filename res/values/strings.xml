@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">拾笺</string>
+    <string name="shortcut_new_note_short">新建便签</string>
+    <string name="shortcut_new_note_long">新建一条便签</string>
+</resources>

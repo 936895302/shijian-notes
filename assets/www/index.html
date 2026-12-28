@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="theme-color" content="#F5EFE4" id="themeColorMeta">
+    <meta name="color-scheme" content="light dark">
+    <title>拾笺</title>
+    <script>
+        // 在样式加载前恢复上次的主题，避免深色模式启动时闪白。
+        (function () {
+            try {
+                if (window.localStorage.getItem('shijian.theme') === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) { /* ignore */ }
+        })();
+    </script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+    <!-- 首页：便签列表、搜索与分组 -->
+    <section id="homeView" class="home-view" aria-label="全部便签">
+        <div class="home-shell">
+            <header class="app-header">
+                <div class="brand-row">
+                    <div class="brand">
+                        <div class="brand-mark" aria-hidden="true">拾</div>
+                        <div class="brand-text">
+                            <h1 class="brand-name">拾笺</h1>
+                            <p class="brand-tagline">把灵感轻轻收好</p>
+                        </div>
+                    </div>
+                    <div class="header-actions">
+                        <button id="manageFoldersBtn" class="icon-btn manage-btn" type="button" aria-label="管理分组" title="管理分组">
+                            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3.5 7.2a2 2 0 0 1 2-2h4.1l2 2.2h6.9a2 2 0 0 1 2 2v8.1a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>
+                                <path d="M8 12.2h8M8 15.4h5"/>
+                            </svg>
+                        </button>
+                        <button id="settingsBtn" class="icon-btn manage-btn" type="button" aria-label="设置" title="设置">
+                            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 7h9M17 7h3M4 17h3M11 17h9"/>
+                                <circle cx="15" cy="7" r="2.2"/>
+                                <circle cx="9" cy="17" r="2.2"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="search-box" role="search">
+                    <span class="search-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="10.8" cy="10.8" r="6.6"/>
+                            <path d="m20 20-3.5-3.5"/>
+                        </svg>
+                    </span>
+                    <input id="searchInput" type="search" placeholder="搜索标题、正文或分组…" aria-label="搜索便签" autocomplete="off" enterkeyhint="search" maxlength="60">
+                    <button id="clearSearchBtn" class="search-clear" type="button" aria-label="清空搜索" hidden>
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                            <path d="m6 6 12 12M18 6 6 18"/>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <nav id="folderStrip" class="folder-strip" aria-label="便签分组"></nav>
+
+            <main class="home-main">
+                <div class="list-head">
+                    <h2 id="listTitle" class="list-title">全部便签</h2>
+                    <div class="list-head-right">
+                        <span id="listMeta" class="list-meta"></span>
+                        <button id="listOptionsBtn" class="list-options-btn" type="button" aria-label="排序与筛选" title="排序与筛选">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 7h10M4 12h7M4 17h4M17 5v14M14.5 7.5 17 5l2.5 2.5M14.5 16.5 17 19l2.5-2.5"/>
+                            </svg>
+                            <span id="listOptionsLabel">排序</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="noteList" class="note-list"></div>
+                <div id="emptyState" class="empty-state" hidden></div>
+            </main>
+        </div>
+
+        <button id="fabBtn" class="fab" type="button" aria-label="新建便签">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span>新建</span>
+        </button>
+    </section>
+
+    <!-- 编辑页：富文本编辑 -->
+    <section id="editorView" class="editor-view" aria-hidden="true">
+        <header class="editor-bar">
+            <button id="editorBackBtn" class="icon-btn" type="button" aria-label="返回便签列表">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m14.5 5-7 7 7 7"/>
+                </svg>
+            </button>
+            <div id="saveStatus" class="save-state" data-state="saved" role="status" aria-live="polite">
+                <span class="save-indicator" aria-hidden="true"></span>
+                <span id="saveStatusText">已保存</span>
+            </div>
+            <div class="editor-bar-actions">
+                <button id="editorPinBtn" class="icon-btn pin-btn" type="button" aria-label="置顶便签" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9.2 3.8h5.6l-.7 5.1 3 2.9v1.5h-4.6v6.2l-.8.8-.8-.8v-6.2H6.3v-1.5l3-2.9Z"/>
+                    </svg>
+                </button>
+                <button id="editorMoreBtn" class="icon-btn" type="button" aria-label="更多操作">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                        <circle cx="5.5" cy="12" r="1.6"/>
+                        <circle cx="12" cy="12" r="1.6"/>
+                        <circle cx="18.5" cy="12" r="1.6"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- 段内查找与替换 -->
+        <div id="findBar" class="find-bar" hidden>
+            <div class="find-row">
+                <div class="find-field">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="10.8" cy="10.8" r="6.6"/>
+                        <path d="m20 20-3.5-3.5"/>
+                    </svg>
+                    <input id="findInput" type="text" placeholder="在便签中查找…" aria-label="查找内容" autocomplete="off" enterkeyhint="search" maxlength="80">
+                    <span id="findCount" class="find-count">0/0</span>
+                </div>
+                <button id="findPrevBtn" class="find-icon-btn" type="button" aria-label="上一个匹配" title="上一个">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg>
+                </button>
+                <button id="findNextBtn" class="find-icon-btn" type="button" aria-label="下一个匹配" title="下一个">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg>
+                </button>
+                <button id="findCloseBtn" class="find-icon-btn" type="button" aria-label="关闭查找" title="关闭">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                </button>
+            </div>
+            <div class="find-row find-replace-row">
+                <input id="replaceInput" class="replace-input" type="text" placeholder="替换为…（留空为删除）" aria-label="替换为" autocomplete="off" maxlength="120">
+                <button id="replaceOneBtn" class="find-action-btn" type="button">替换</button>
+                <button id="replaceAllBtn" class="find-action-btn" type="button">全部替换</button>
+            </div>
+        </div>
+
+        <div id="editorScroll" class="editor-scroll">
+            <div class="editor-sheet">
+                <div class="editor-meta-row">
+                    <button id="editorFolderBtn" class="folder-pill" type="button" aria-label="更改便签分组">
+                        <span class="folder-dot" aria-hidden="true"></span>
+                        <span id="editorFolderName">随手记</span>
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6"/>
+                        </svg>
+                    </button>
+                    <div id="editorTags" class="editor-tags"></div>
+                    <button id="editorAddTagBtn" class="add-tag-btn" type="button" aria-label="编辑标签">＋ 标签</button>
+                </div>
+                <input id="editorTitle" class="editor-title" type="text" placeholder="无标题便签" aria-label="便签标题" maxlength="80" autocomplete="off" enterkeyhint="next">
+                <div id="editorMeta" class="editor-meta">0 字</div>
+                <div class="editor-divider" aria-hidden="true"></div>
+                <div id="editorContentWrap" class="editor-content-wrap">
+                    <div class="content-placeholder" aria-hidden="true">开始书写…</div>
+                    <div id="editorContent" class="editor-content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="便签正文" spellcheck="false"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="formatPopover" class="format-popover" hidden></div>
+
+        <footer class="editor-toolbar" id="editorToolbar" aria-label="富文本格式工具栏">
+            <div class="toolbar-scroll" id="toolbarScroll">
+                <button type="button" class="tool-btn" data-action="undo" aria-label="撤销">
+                    <span class="tool-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M8.5 7 4 11.5 8.5 16"/>
+                            <path d="M4.6 11.5H14a5 5 0 0 1 5 5v.7"/>
+                        </svg>
+                    </span>
+                    <span class="tool-cap">撤销</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="redo" aria-label="重做">
+                    <span class="tool-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m15.5 7 4.5 4.5-4.5 4.5"/>
+                            <path d="M19.4 11.5H10a5 5 0 0 0-5 5v.7"/>
+                        </svg>
+                    </span>
+                    <span class="tool-cap">重做</span>
+                </button>
+                <span class="tool-sep" aria-hidden="true"></span>
+                <button type="button" class="tool-btn" data-action="bold" aria-label="加粗" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true"><span class="tool-glyph">B</span></span>
+                    <span class="tool-cap">加粗</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="italic" aria-label="斜体" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true"><span class="tool-glyph italic">I</span></span>
+                    <span class="tool-cap">斜体</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="underline" aria-label="下划线" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true"><span class="tool-glyph underline">U</span></span>
+                    <span class="tool-cap">下划线</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="strike" aria-label="删除线" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true"><span class="tool-glyph strike">S</span></span>
+                    <span class="tool-cap">删除线</span>
+                </button>
+                <span class="tool-sep" aria-hidden="true"></span>
+                <button type="button" class="tool-btn" data-action="style" data-popover-trigger="style" aria-label="段落样式" aria-haspopup="true" aria-expanded="false" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true"><span class="tool-glyph aa">Aa</span></span>
+                    <span class="tool-cap">样式</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="fontSize" aria-label="便签字号" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m3.5 18 4.8-11.5L13 18M5.2 14.2h6.1"/>
+                            <path d="M18 5v14M15.3 7.7 18 5l2.7 2.7M15.3 16.3 18 19l2.7-2.7"/>
+                        </svg>
+                    </span>
+                    <span class="tool-cap">字号</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="color" data-popover-trigger="color" aria-label="文字颜色" aria-haspopup="true" aria-expanded="false">
+                    <span class="tool-ico" aria-hidden="true"><span class="tool-color-a">A</span></span>
+                    <span class="tool-cap">颜色</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="highlight" data-popover-trigger="highlight" aria-label="高亮" aria-haspopup="true" aria-expanded="false">
+                    <span class="tool-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m14.8 5.2 4 4M5.5 18.5l2.3-6.2 7.4-7.4a1.5 1.5 0 0 1 2.1 0l1.8 1.8a1.5 1.5 0 0 1 0 2.1l-7.4 7.4-6.2 2.3Z"/>
+                            <path d="M4 21h8" stroke="#D7A23C" stroke-width="2.8"/>
+                        </svg>
+                    </span>
+                    <span class="tool-cap">高亮</span>
+                </button>
+                <span class="tool-sep" aria-hidden="true"></span>
+                <button type="button" class="tool-btn" data-action="checklist" aria-label="待办清单" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3.5" y="4.8" width="6.2" height="6.2" rx="1.8"/>
+                            <path d="m5.2 7.9 1.4 1.4 2-2.3"/>
+                            <rect x="3.5" y="13.2" width="6.2" height="6.2" rx="1.8"/>
+                            <path d="M13 8h7.5M13 16.3H20"/>
+                        </svg>
+                    </span>
+                    <span class="tool-cap">清单</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="ul" aria-label="项目符号列表" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 7h11M9 12h11M9 17h11"/>
+                            <circle cx="4.6" cy="7" r="1.15" fill="currentColor" stroke="none"/>
+                            <circle cx="4.6" cy="12" r="1.15" fill="currentColor" stroke="none"/>
+                            <circle cx="4.6" cy="17" r="1.15" fill="currentColor" stroke="none"/>
+                        </svg>
+                    </span>
+                    <span class="tool-cap">项目</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="ol" aria-label="编号列表" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true"><span class="tool-glyph num">1.</span></span>
+                    <span class="tool-cap">编号</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="quote" aria-label="引用" aria-pressed="false">
+                    <span class="tool-ico" aria-hidden="true"><span class="tool-glyph quote-glyph">“</span></span>
+                    <span class="tool-cap">引用</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="divider" aria-label="分割线">
+                    <span class="tool-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 12h16" stroke-dasharray="1.5 3.2"/>
+                            <path d="M8.5 6.5h7M8.5 17.5h7" opacity=".35"/>
+                        </svg>
+                    </span>
+                    <span class="tool-cap">分割</span>
+                </button>
+                <button type="button" class="tool-btn" data-action="image" aria-label="插入图片">
+                    <span class="tool-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/>
+                            <circle cx="8.4" cy="9.4" r="1.5"/>
+                            <path d="m5 17 4.7-4.6 3.2 3.1 2.6-2.5 3.8 3.7"/>
+                        </svg>
+                    </span>
+                    <span class="tool-cap">图片</span>
+                </button>
+                <span class="tool-sep" aria-hidden="true"></span>
+                <button type="button" class="tool-btn" data-action="clear" aria-label="清除格式">
+                    <span class="tool-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m13.8 4.8 5.4 5.4-8.7 8.7H6.4l-2.7-2.7Z"/>
+                            <path d="M8.2 10.4 13.6 15.8M11 18.9h9"/>
+                        </svg>
+                    </span>
+                    <span class="tool-cap">清除</span>
+                </button>
+            </div>
+
+            <!-- 字号模式：直接替换工具栏，不遮挡正文，可实时查看字号变化 -->
+            <div id="fontSizeBar" class="fontsize-bar" hidden>
+                <span class="fontsize-bar-title" id="fontSizeBarTitle">字号</span>
+                <div class="fontsize-bar-options" role="radiogroup" aria-label="便签字号">
+                    <button type="button" class="fontsize-chip" data-fontsize-choice="small" role="radio" aria-checked="false">
+                        <span class="fontsize-chip-a" style="font-size: 13px" aria-hidden="true">A</span>
+                        <span class="fontsize-chip-label">小</span>
+                    </button>
+                    <button type="button" class="fontsize-chip" data-fontsize-choice="medium" role="radio" aria-checked="false">
+                        <span class="fontsize-chip-a" style="font-size: 15px" aria-hidden="true">A</span>
+                        <span class="fontsize-chip-label">标准</span>
+                    </button>
+                    <button type="button" class="fontsize-chip" data-fontsize-choice="large" role="radio" aria-checked="false">
+                        <span class="fontsize-chip-a" style="font-size: 17px" aria-hidden="true">A</span>
+                        <span class="fontsize-chip-label">大</span>
+                    </button>
+                    <button type="button" class="fontsize-chip" data-fontsize-choice="xlarge" role="radio" aria-checked="false">
+                        <span class="fontsize-chip-a" style="font-size: 19px" aria-hidden="true">A</span>
+                        <span class="fontsize-chip-label">特大</span>
+                    </button>
+                </div>
+                <button type="button" class="fontsize-done" data-fontsize-close>完成</button>
+            </div>
+        </footer>
+    </section>
+
+    <!-- 底部操作面板 -->
+    <div id="sheetOverlay" class="overlay" hidden>
+        <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+            <div class="sheet-grip" aria-hidden="true"></div>
+            <header class="sheet-head">
+                <h2 id="sheetTitle" class="sheet-title"></h2>
+                <button id="sheetCloseBtn" class="sheet-close" type="button" aria-label="关闭">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <path d="m6 6 12 12M18 6 6 18"/>
+                    </svg>
+                </button>
+            </header>
+            <div id="sheetBody" class="sheet-body"></div>
+        </section>
+    </div>
+
+    <!-- 确认弹窗 -->
+    <div id="confirmOverlay" class="overlay confirm-overlay" hidden>
+        <section class="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+            <div class="confirm-icon" id="confirmIcon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 7h16M9 7V5h6v2M6.5 7l.8 12.2h9.4L17.5 7M10 11v4.5M14 11v4.5"/>
+                </svg>
+            </div>
+            <h2 id="confirmTitle" class="confirm-title"></h2>
+            <p id="confirmMessage" class="confirm-message"></p>
+            <div class="confirm-actions">
+                <button id="confirmCancelBtn" class="btn btn-ghost" type="button">取消</button>
+                <button id="confirmOkBtn" class="btn btn-danger" type="button">删除</button>
+            </div>
+        </section>
+    </div>
+
+    <!-- 应用锁：密码 / 指纹解锁 -->
+    <div id="lockScreen" class="lock-screen" hidden>
+        <div class="lock-inner">
+            <div class="lock-mark" aria-hidden="true">拾</div>
+            <h2 class="lock-title">拾笺已锁定</h2>
+            <p id="lockHint" class="lock-hint">输入 4 位密码解锁</p>
+            <div class="pin-dots" id="pinDots" role="img" aria-label="已输入 0 位密码">
+                <span></span><span></span><span></span><span></span>
+            </div>
+            <div id="lockPasswordWrap" class="lock-password-wrap" hidden>
+                <div class="lock-password-field">
+                    <input id="lockPasswordInput" type="password" maxlength="32" placeholder="输入密码" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="应用锁密码">
+                    <button type="button" id="lockPasswordToggle" class="lock-eye-btn" aria-label="显示或隐藏密码">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2.8 12s3.3-6 9.2-6 9.2 6 9.2 6-3.3 6-9.2 6-9.2-6-9.2-6Z"/>
+                            <circle cx="12" cy="12" r="2.6"/>
+                        </svg>
+                    </button>
+                </div>
+                <button type="button" id="lockPasswordSubmit" class="btn btn-primary lock-unlock-btn">解锁</button>
+                <button type="button" id="lockBiometricAlt" class="lock-bio-alt" hidden>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 11.2a2.2 2.2 0 0 1 2.2 2.2c0 2.2-.3 4.3-1.1 6.1"/>
+                        <path d="M8.3 19.3c.6-1.3 1-2.8 1-4.4a2.2 2.2 0 0 1 .6-1.5"/>
+                        <path d="M12 4.5c4.1 0 7.5 3.3 7.5 7.4 0 1.4-.1 2.8-.4 4.1"/>
+                        <path d="M4.9 14.9c.1-1 .1-2 .1-3 0-3.8 3.1-6.9 7-6.9"/>
+                        <path d="M6.1 7.8C4.8 9.2 4 11 4 13c0 1.5.2 3 .6 4.3"/>
+                        <path d="M12 8.2c2 0 3.6 1.6 3.6 3.6 0 2.4-.5 4.7-1.4 6.6"/>
+                    </svg>
+                    使用指纹 / 面容解锁
+                </button>
+            </div>
+            <div class="pin-keypad" id="pinKeypad">
+                <button type="button" class="pin-key" data-key="1">1</button>
+                <button type="button" class="pin-key" data-key="2">2</button>
+                <button type="button" class="pin-key" data-key="3">3</button>
+                <button type="button" class="pin-key" data-key="4">4</button>
+                <button type="button" class="pin-key" data-key="5">5</button>
+                <button type="button" class="pin-key" data-key="6">6</button>
+                <button type="button" class="pin-key" data-key="7">7</button>
+                <button type="button" class="pin-key" data-key="8">8</button>
+                <button type="button" class="pin-key" data-key="9">9</button>
+                <button type="button" class="pin-key pin-key-utility" id="lockBiometricBtn" data-key="biometric" aria-label="指纹解锁" hidden>
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 11.2a2.2 2.2 0 0 1 2.2 2.2c0 2.2-.3 4.3-1.1 6.1"/>
+                        <path d="M8.3 19.3c.6-1.3 1-2.8 1-4.4a2.2 2.2 0 0 1 .6-1.5"/>
+                        <path d="M12 4.5c4.1 0 7.5 3.3 7.5 7.4 0 1.4-.1 2.8-.4 4.1"/>
+                        <path d="M4.9 14.9c.1-1 .1-2 .1-3 0-3.8 3.1-6.9 7-6.9"/>
+                        <path d="M6.1 7.8C4.8 9.2 4 11 4 13c0 1.5.2 3 .6 4.3"/>
+                        <path d="M12 8.2c2 0 3.6 1.6 3.6 3.6 0 2.4-.5 4.7-1.4 6.6"/>
+                    </svg>
+                </button>
+                <button type="button" class="pin-key" data-key="0">0</button>
+                <button type="button" class="pin-key pin-key-utility" data-key="backspace" aria-label="删除一位密码">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9.5 6.5h9A2 2 0 0 1 20.5 8.5v7a2 2 0 0 1-2 2h-9L4 12Z"/>
+                        <path d="m11.5 9.5 4.5 5M16 9.5l-4.5 5"/>
+                    </svg>
+                </button>
+            </div>
+            <p id="lockError" class="lock-error" role="alert"></p>
+            <p class="lock-footnote">密码只保存在本机，忘记后需清除应用数据</p>
+        </div>
+    </div>
+
+    <input type="file" id="importFileInput" accept=".json,application/json,text/plain" hidden>
+    <input type="file" id="imageFileInput" accept="image/*" hidden>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

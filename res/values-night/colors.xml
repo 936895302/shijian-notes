@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 系统处于深色模式时，启动页与窗口底色使用深色，避免启动时闪白 -->
+    <color name="paper">#15130F</color>
+</resources>
